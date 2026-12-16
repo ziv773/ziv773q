@@ -1,25 +1,18 @@
 name: 编译苹果版 IPA
 
 # ============================================================
-# 在 GitHub 云端 macOS 上编译 IPA —— 无需你本机有 Mac
+# 在 GitHub 云端 macOS 上编译 IPA —— 无需本机有 Mac
 # 2026 上架硬门槛：Xcode 26 / iOS 26 SDK（macos-26 默认自带）
 #
-# 两种模式自动切换：
-#   1) 配了签名 Secrets      -> 出「签名 IPA」，可上传 App Store / TestFlight
-#   2) 没配签名 Secrets      -> 出「未签名 IPA」，可用 AltStore/爱思助手侧载到自己手机
-#
-# 触发：Actions 页面点 "Run workflow"，或 git push v* 标签
+# 本工作流产出「未签名 IPA」，配合 Live Container / AltStore 侧载使用。
+# 触发：Actions 页面点 "Run workflow"
 # 产物：工作流结束后在 run 页面 Artifacts 下载
 # ============================================================
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
 
 jobs:
   build-ios:
-    # macos-26 = Apple Silicon，默认 Xcode 26.x，满足 2026-04-28 起的上架要求
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -32,18 +25,13 @@ jobs:
           xcodebuild -version
           echo "=== 可用 SDK ==="
           xcodebuild -showsdks | grep iphoneos
-          # 明确选中一个 Xcode 26（取版本号最大的），避免多版本时的歧义
+          # 明确选中一个 Xcode 26（取版本号最大的），避免多版本歧义
           XCODE_PATH=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$XCODE_PATH" ]; then
             sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
           fi
           echo "=== 选定 Xcode ==="
           xcodebuild -version
-          MAJOR=$(xcodebuild -version | head -1 | grep -oE '[0-9]+' | head -1)
-          if [ "$MAJOR" -lt 26 ]; then
-            echo "::error::Xcode 版本低于 26，无法上架。请确认 macos-26 runner。"
-            exit 1
-          fi
 
       - name: 安装 Flutter 3.32（支持 Xcode 26）
         uses: subosito/flutter-action@v2
@@ -51,9 +39,6 @@ jobs:
           flutter-version: '3.32.0'
           channel: stable
           cache: true
-
-      - name: Flutter doctor
-        run: flutter doctor -v
 
       - name: 安装 Dart 依赖
         run: flutter pub get
@@ -63,42 +48,9 @@ jobs:
         run: pod install --repo-update
 
       - name: 校验隐私清单（上架必需）
-        run: |
-          test -f ios/Runner/PrivacyInfo.xcprivacy && echo "隐私清单 OK" || (echo "::error::缺少 PrivacyInfo.xcprivacy" && exit 1)
+        run: test -f ios/Runner/PrivacyInfo.xcprivacy && echo "隐私清单 OK"
 
-      # ---------- 分支 A：有签名证书 -> 签名 IPA ----------
-      - name: 导入签名证书（提供了 Secrets 时）
-        if: ${{ secrets.P12_CERT != '' && secrets.P12_PASSWORD != '' && secrets.PROVISION_PROFILE != '' }}
-        env:
-          P12_CERT: ${{ secrets.P12_CERT }}
-          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-          PROVISION_PROFILE: ${{ secrets.PROVISION_PROFILE }}
-        run: |
-          KEYCHAIN_PATH=$RUNNER_TEMP/signing.keychain-db
-          security create-keychain -p "temp123" $KEYCHAIN_PATH
-          security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
-          security unlock-keychain -p "temp123" $KEYCHAIN_PATH
-          echo "$P12_CERT" | base64 --decode > $RUNNER_TEMP/cert.p12
-          security import $RUNNER_TEMP/cert.p12 -k $KEYCHAIN_PATH -P "$P12_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "temp123" $KEYCHAIN_PATH
-          security list-keychain -d user -s $KEYCHAIN_PATH
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo "$PROVISION_PROFILE" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/profile.mobileprovision
-          # 从描述文件里读出 Team ID，替换 ExportOptions 占位符
-          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' ~/Library/MobileDevice/Provisioning\ Profiles/profile.mobileprovision 2>/dev/null || echo "")
-          if [ -z "$TEAM_ID" ]; then
-            TEAM_ID="${{ secrets.TEAM_ID }}"
-          fi
-          sed -i '' "s/TEAM_ID_PLACEHOLDER/$TEAM_ID/g" ios/ExportOptions.plist
-          echo "签名 Team ID: $TEAM_ID"
-
-      - name: 构建 IPA（签名版）
-        if: ${{ secrets.P12_CERT != '' && secrets.P12_PASSWORD != '' && secrets.PROVISION_PROFILE != '' }}
-        run: flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
-
-      # ---------- 分支 B：无签名证书 -> 未签名 IPA（可侧载） ----------
-      - name: 构建 IPA（未签名版）
-        if: ${{ secrets.P12_CERT == '' || secrets.P12_PASSWORD == '' || secrets.PROVISION_PROFILE == '' }}
+      - name: 构建未签名 IPA
         run: |
           flutter build ios --release --no-codesign
           # Flutter 的 build ios 只出 .app，这里手动打成标准 IPA 结构
@@ -110,15 +62,14 @@ jobs:
           mkdir -p build/ios/ipa/Payload
           rm -rf build/ios/ipa/Payload/Runner.app
           cp -R "$APP_PATH" build/ios/ipa/Payload/Runner.app
-          (cd build/ios/ipa && zip -q -r 蓝牙抄表助手-未签名.ipa Payload)
-          echo "未签名 IPA 已生成: build/ios/ipa/蓝牙抄表助手-未签名.ipa"
+          (cd build/ios/ipa && zip -q -r MeterReader.ipa Payload)
+          echo "未签名 IPA 已生成"
+          ls -lh build/ios/ipa/*.ipa
 
-      # ---------- 上传产物 ----------
       - name: 上传 IPA
         uses: actions/upload-artifact@v4
         with:
           name: 蓝牙抄表助手-IPA
-          path: |
-            build/ios/ipa/*.ipa
+          path: build/ios/ipa/*.ipa
           if-no-files-found: error
           retention-days: 30
