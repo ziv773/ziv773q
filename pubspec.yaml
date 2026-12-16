@@ -1,7 +1,7 @@
 name: meter_reader
-description: 蓝牙抄表助手 - 通过 BLE 转 RS485 模块抄读电表（DL/T645-2007 与 Modbus RTU）
+description: 电测助手 Pro - BLE 转 RS485 电表抄读与资产号写入（DL/T645 / Modbus / DL-T698.45）
 publish_to: 'none'
-version: 1.2.0+3
+version: 2.0.0+4
 
 environment:
   sdk: ">=2.17.0 <4.0.0"

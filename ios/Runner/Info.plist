@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>蓝牙抄表助手</string>
+	<string>电测助手 Pro</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>需要通过蓝牙连接 RS485 抄表模块以读取电表数据</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>

@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:provider/provider.dart';
+
+import '../ble/ble_service.dart';
+import '../models/workflow.dart';
+import '../providers/app_state.dart';
+import '../theme.dart';
+
+class ConnectScreen extends StatefulWidget {
+  final ValueChanged<int> onGoTab;
+  const ConnectScreen({super.key, required this.onGoTab});
+
+  @override
+  State<ConnectScreen> createState() => _ConnectScreenState();
+}
+
+class _ConnectScreenState extends State<ConnectScreen> {
+  final List<ScanResult> _devices = [];
+  bool _scanning = false;
+  final _atCtrl = TextEditingController(text: 'AT+BAUD?');
+  String _atResult = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final app = context.read<AppState>();
+    app.ble.scan().listen((results) {
+      if (!mounted) return;
+      setState(() {
+        _devices
+          ..clear()
+          ..addAll(results);
+      });
+    });
+  }
+
+  Future<void> _startScan() async {
+    setState(() => _scanning = true);
+    await context.read<AppState>().ble.scan().first;
+    if (mounted) setState(() => _scanning = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
+    final connected = app.isConnected;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('设备连接'),
+        actions: [
+          IconButton(
+            tooltip: '断开',
+            onPressed: connected ? () => app.disconnect() : null,
+            icon: const Icon(Icons.link_off),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+        children: [
+          // 连接状态卡
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    StatusDot(active: connected),
+                    const SizedBox(width: 10),
+                    Text(connected ? (app.connectedDeviceName.isEmpty ? '已连接' : app.connectedDeviceName)
+                        : '未连接',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: cs.onSurface)),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(app.statusMessage.isEmpty ? '扫描并选择一个 BLE 转 RS485 适配器' : app.statusMessage,
+                      style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                  if (connected) ...[
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      StatTile(label: '适配器', value: app.ble.adapterName),
+                      const SizedBox(width: 10),
+                      StatTile(label: '串口', value: app.config.serialSummary),
+                    ]),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // 扫描
+          SectionTitle(Icons.radar, '附近设备',
+              trailing: FilledButton.tonal(
+                onPressed: _scanning ? null : _startScan,
+                style: FilledButton.styleFrom(minimumSize: const Size(96, 34)),
+                child: Text(_scanning ? '扫描中…' : '扫描'),
+              )),
+          if (_devices.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: Text('还没有发现设备，点「扫描」开始', style: TextStyle(fontSize: 12.5))),
+            )
+          else
+            Card(
+              child: Column(
+                children: _devices.map((r) {
+                  final name = r.device.platformName.isEmpty ? '未命名设备' : r.device.platformName;
+                  final isThis = app.ble.connectedDevice == r.device;
+                  return ListTile(
+                    leading: Icon(isThis ? Icons.bluetooth_connected : Icons.bluetooth,
+                        color: isThis ? AppTheme.success : cs.primary),
+                    title: Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    subtitle: Text('${r.device.remoteId} · ${r.rssi} dBm', style: const TextStyle(fontSize: 11)),
+                    trailing: isThis
+                        ? const Icon(Icons.check_circle, color: AppTheme.success)
+                        : TextButton(onPressed: () => app.connectTo(r.device), child: const Text('连接')),
+                  );
+                }).toList(),
+              ),
+            ),
+          const SizedBox(height: 8),
+          // 串口参数
+          SectionTitle(Icons.tune, '串口参数（数熵 4 字节头）'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _dropdown<int>('波特率', app.config.baudrate, AppConfig.baudrateOptions,
+                      (v) { app.config.baudrate = v; app.saveConfig(); }),
+                  _dropdown<int>('数据位', app.config.dataBits, AppConfig.dataBitsOptions,
+                      (v) { app.config.dataBits = v; app.saveConfig(); }),
+                  _dropdown<String>('校验位', app.config.parity, AppConfig.parityOptions,
+                      (v) { app.config.parity = v; app.saveConfig(); },
+                      labelOf: AppConfig.parityLabel),
+                  _dropdown<int>('停止位', app.config.stopBits, AppConfig.stopBitsOptions,
+                      (v) { app.config.stopBits = v; app.saveConfig(); }),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // 加密机 / TCP
+          SectionTitle(Icons.cloud_outlined, '加密机 / TCP（改表用）'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _textField('TCP 地址', app.config.tcpHost, (v) { app.config.tcpHost = v; },
+                      onDone: app.saveConfig),
+                  _textField('TCP 端口', '${app.config.tcpPort}', (v) { app.config.tcpPort = int.tryParse(v) ?? 9009; },
+                      keyboard: TextInputType.number, onDone: app.saveConfig),
+                  _textField('加密机主机', app.config.encryptHost, (v) { app.config.encryptHost = v; },
+                      onDone: app.saveConfig),
+                  _textField('加密机端口', '${app.config.encryptPort}', (v) { app.config.encryptPort = int.tryParse(v) ?? 9009; },
+                      keyboard: TextInputType.number, onDone: app.saveConfig),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // AT 指令
+          SectionTitle(Icons.terminal, 'AT 指令调试'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _atCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'AT 指令',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: FilledButton.tonal(
+                      onPressed: connected ? () async {
+                        try {
+                          final r = await app.sendAt(_atCtrl.text,
+                              configChannel: app.ble.hasConfigChannel);
+                          setState(() => _atResult = r.isEmpty ? '（无应答）' : r);
+                        } catch (e) {
+                          setState(() => _atResult = '错误：$e');
+                        }
+                      } : null,
+                      child: const Text('发送 AT'),
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: OutlinedButton(
+                      onPressed: connected ? () async {
+                        try {
+                          final r = await app.ble.authorizeConfig(app.config.adapterAuthPassword);
+                          setState(() => _atResult = 'AUTH: $r');
+                        } catch (e) {
+                          setState(() => _atResult = '错误：$e');
+                        }
+                      } : null,
+                      child: const Text('AUTH 认证'),
+                    )),
+                  ]),
+                  if (_atResult.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest.withOpacity(0.5),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(_atResult, style: TextStyle(
+                        fontFamily: 'monospace', fontSize: 12, color: cs.onSurface)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dropdown<T>(String label, T value, List<T> options, ValueChanged<T> onChanged,
+      {String Function(T)? labelOf}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          SizedBox(width: 76, child: Text(label, style: const TextStyle(fontSize: 13))),
+          Expanded(
+            child: DropdownButtonFormField<T>(
+              value: value,
+              isExpanded: true,
+              decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+              items: options.map((o) => DropdownMenuItem<T>(
+                value: o,
+                child: Text(labelOf != null ? labelOf(o) : '$o', style: const TextStyle(fontSize: 13)),
+              )).toList(),
+              onChanged: (v) => v != null ? onChanged(v) : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _textField(String label, String value, ValueChanged<String> onChanged,
+      {TextInputType? keyboard, VoidCallback? onDone}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: TextField(
+        controller: TextEditingController(text: value),
+        keyboardType: keyboard,
+        onChanged: onChanged,
+        onSubmitted: (_) => onDone?.call(),
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+      ),
+    );
+  }
+}

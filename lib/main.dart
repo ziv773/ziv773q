@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/app_state.dart';
 import 'screens/home_screen.dart';
+import 'theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,20 +17,28 @@ void main() async {
   );
 }
 
-class MeterReaderApp extends StatelessWidget {
+class MeterReaderApp extends StatefulWidget {
   const MeterReaderApp({super.key});
+
+  @override
+  State<MeterReaderApp> createState() => _MeterReaderAppState();
+}
+
+class _MeterReaderAppState extends State<MeterReaderApp> {
+  bool _dark = false;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '蓝牙抄表助手',
+      title: '电测助手 Pro',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF1565C0),
-        useMaterial3: true,
-        brightness: Brightness.light,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
+      home: HomeScreen(
+        isDark: _dark,
+        onToggleTheme: () => setState(() => _dark = !_dark),
       ),
-      home: const HomeScreen(),
     );
   }
 }
