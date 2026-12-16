@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- 签名方式：development / ad-hoc / app-store / enterprise -->
+    <!-- 用个人免费 Apple ID 侧载时选 development；有付费账号走 TestFlight 可改 app-store -->
+    <key>method</key>
+    <string>development</string>
+    <!-- 有开发者账号时把 TEAM_ID 换成你的 Team ID，配合 GitHub Secrets 使用 -->
+    <key>teamID</key>
+    <string>TEAM_ID_PLACEHOLDER</string>
+    <key>uploadSymbols</key>
+    <true/>
+    <key>compileBitcode</key>
+    <false/>
+</dict>
+</plist>
