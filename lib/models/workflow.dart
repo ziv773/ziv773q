@@ -1,5 +1,3 @@
-import 'meter.dart';
-
 /// 应用配置：合并"连接页"的链路/串口/寻址/加密机参数。
 /// 对应 Swift AssetSetterIOS 的 AppConfig。
 class AppConfig {

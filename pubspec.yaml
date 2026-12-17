@@ -1,7 +1,7 @@
 name: meter_reader
 description: 电测助手 Pro - BLE 转 RS485 电表抄读与资产号写入（DL/T645 / Modbus / DL-T698.45）
 publish_to: 'none'
-version: 2.0.0+4
+version: 2.1.0+5
 
 environment:
   sdk: ">=2.17.0 <4.0.0"

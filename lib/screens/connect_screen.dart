@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:provider/provider.dart';
 
-import '../ble/ble_service.dart';
 import '../models/workflow.dart';
 import '../providers/app_state.dart';
 import '../theme.dart';
@@ -61,34 +60,23 @@ class _ConnectScreenState extends State<ConnectScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
         children: [
-          // 连接状态卡
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    StatusDot(active: connected),
-                    const SizedBox(width: 10),
-                    Text(connected ? (app.connectedDeviceName.isEmpty ? '已连接' : app.connectedDeviceName)
-                        : '未连接',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: cs.onSurface)),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(app.statusMessage.isEmpty ? '扫描并选择一个 BLE 转 RS485 适配器' : app.statusMessage,
-                      style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
-                  if (connected) ...[
-                    const SizedBox(height: 12),
-                    Row(children: [
-                      StatTile(label: '适配器', value: app.ble.adapterName),
-                      const SizedBox(width: 10),
-                      StatTile(label: '串口', value: app.config.serialSummary),
-                    ]),
-                  ],
-                ],
-              ),
-            ),
+          // 连接状态 Hero 卡
+          HeroStatusCard(
+            connected: connected,
+            title: connected
+                ? (app.connectedDeviceName.isEmpty ? '已连接适配器' : app.connectedDeviceName)
+                : '设备未连接',
+            subtitle: app.statusMessage.isEmpty
+                ? (connected
+                    ? '${app.ble.adapterName} · ${app.config.serialSummary}'
+                    : '扫描并选择一个 BLE 转 RS485 适配器')
+                : app.statusMessage,
+            metrics: connected
+                ? [
+                    HeroMetric(label: '串口参数', value: app.config.serialSummary),
+                    HeroMetric(label: '适配器', value: app.ble.adapterName),
+                  ]
+                : const [],
           ),
           const SizedBox(height: 8),
           // 扫描

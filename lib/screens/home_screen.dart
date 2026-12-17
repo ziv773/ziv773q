@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/app_state.dart';
+import '../theme.dart';
 import 'connect_screen.dart';
 import 'reading_screen.dart';
 import 'write_screen.dart';
@@ -37,48 +40,129 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: Column(
+        children: [
+          _buildBrandBar(context),
+          Expanded(
+            child: IndexedStack(index: _currentIndex, children: _pages),
+          ),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (i) => setState(() => _currentIndex = i),
-        destinations: [
+        destinations: const [
           NavigationDestination(
-            icon: const Icon(Icons.bluetooth_rounded),
-            selectedIcon: const Icon(Icons.bluetooth_connected_rounded),
+            icon: Icon(Icons.bluetooth_rounded),
+            selectedIcon: Icon(Icons.bluetooth_connected_rounded),
             label: '连接',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.bolt_outlined),
-            selectedIcon: const Icon(Icons.bolt),
+            icon: Icon(Icons.bolt_outlined),
+            selectedIcon: Icon(Icons.bolt),
             label: '抄表',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.description_outlined),
-            selectedIcon: const Icon(Icons.description),
+            icon: Icon(Icons.description_outlined),
+            selectedIcon: Icon(Icons.description),
             label: '改表',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.verified_outlined),
-            selectedIcon: const Icon(Icons.verified),
+            icon: Icon(Icons.verified_outlined),
+            selectedIcon: Icon(Icons.verified),
             label: '验收',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.terminal_outlined),
-            selectedIcon: const Icon(Icons.terminal),
+            icon: Icon(Icons.terminal_outlined),
+            selectedIcon: Icon(Icons.terminal),
             label: '调试台',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.article_outlined),
-            selectedIcon: const Icon(Icons.article),
+            icon: Icon(Icons.article_outlined),
+            selectedIcon: Icon(Icons.article),
             label: '日志',
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.small(
-        heroTag: 'theme',
-        tooltip: widget.isDark ? '切换浅色' : '切换深色',
-        onPressed: widget.onToggleTheme,
-        child: Icon(widget.isDark ? Icons.light_mode : Icons.dark_mode),
+    );
+  }
+
+  Widget _buildBrandBar(BuildContext context) {
+    final app = context.watch<AppState>();
+    final connected = app.isConnected;
+    return Container(
+      decoration: const BoxDecoration(gradient: AppTheme.brandGradient),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white.withOpacity(0.25)),
+                ),
+                child: const Icon(Icons.flash_on, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text('电测助手 Pro',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: 0.3)),
+                    SizedBox(height: 2),
+                    Text('BLE · RS485 智能电表作业平台',
+                        style: TextStyle(fontSize: 10.5, color: Colors.white70)),
+                  ],
+                ),
+              ),
+              // 连接状态徽章
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(connected ? 0.20 : 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withOpacity(0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: connected ? const Color(0xFF5EF2A0) : Colors.white54,
+                        boxShadow: connected
+                            ? [const BoxShadow(color: Color(0xFF5EF2A0), blurRadius: 6)]
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(connected ? '已连接' : '未连接',
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: widget.isDark ? '切换浅色' : '切换深色',
+                onPressed: widget.onToggleTheme,
+                icon: Icon(widget.isDark ? Icons.light_mode : Icons.dark_mode,
+                    color: Colors.white, size: 20),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
