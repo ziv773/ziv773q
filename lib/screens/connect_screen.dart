@@ -111,7 +111,30 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
           const SizedBox(height: 8),
           // 串口参数
-          SectionTitle(Icons.tune, '串口参数（数熵 4 字节头）'),
+          SectionTitle(
+            Icons.tune,
+            '串口参数（数熵 4 字节头）',
+            trailing: TextButton.icon(
+              onPressed: () {
+                app.config.baudrate = 2400;
+                app.config.dataBits = 8;
+                app.config.parity = 'E';
+                app.config.stopBits = 1;
+                app.saveConfig();
+                setState(() {});
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('已恢复国网标准：2400bps 8E1')),
+                );
+              },
+              icon: const Icon(Icons.restore, size: 14),
+              label: const Text('国网 8E1', style: TextStyle(fontSize: 11)),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -120,12 +143,22 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   _dropdown<int>('波特率', app.config.baudrate, AppConfig.baudrateOptions,
                       (v) { app.config.baudrate = v; app.saveConfig(); }),
                   _dropdown<int>('数据位', app.config.dataBits, AppConfig.dataBitsOptions,
-                      (v) { app.config.dataBits = v; app.saveConfig(); }),
+                      (v) { app.config.dataBits = v; app.saveConfig(); },
+                      labelOf: (v) => v == 8 ? '8 位（国网标准）' : '$v 位'),
                   _dropdown<String>('校验位', app.config.parity, AppConfig.parityOptions,
                       (v) { app.config.parity = v; app.saveConfig(); },
                       labelOf: AppConfig.parityLabel),
                   _dropdown<int>('停止位', app.config.stopBits, AppConfig.stopBitsOptions,
                       (v) { app.config.stopBits = v; app.saveConfig(); }),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Icon(Icons.info_outline, size: 13, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 5),
+                    Expanded(child: Text(
+                      '数熵串口头数据位仅支持 7/8 位；国网 DL/T645、DL/T698 电表统一为 8 位。',
+                      style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),
+                    )),
+                  ]),
                 ],
               ),
             ),

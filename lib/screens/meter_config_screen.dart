@@ -262,7 +262,10 @@ class _MeterEditPageState extends State<MeterEditPage> {
                         border: OutlineInputBorder(),
                       ),
                       items: [7, 8]
-                          .map((b) => DropdownMenuItem(value: b, child: Text('$b 位')))
+                          .map((b) => DropdownMenuItem(
+                                value: b,
+                                child: Text(b == 8 ? '8 位（国网标准）' : '$b 位'),
+                              ))
                           .toList(),
                       onChanged: (v) => setState(() => _dataBits = v!),
                     ),

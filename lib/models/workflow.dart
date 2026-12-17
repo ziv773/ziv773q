@@ -70,7 +70,7 @@ class AppConfig {
     if (retries < 0) e.add('重发次数不能为负数');
     if (ca.length != 2) e.add('CA 应为 2 位十六进制（如 A0）');
     if (baudrate < 300 || baudrate > 921600) e.add('波特率应在 300–921600 之间');
-    if (![5, 6, 7, 8].contains(dataBits)) e.add('数据位只能是 5/6/7/8');
+    if (![7, 8].contains(dataBits)) e.add('数据位只能是 7 或 8（国网规范为 8 位）');
     if (!['N', 'E', 'O'].contains(parity.toUpperCase())) e.add('校验位只能是 N / E / O');
     if (![1, 2].contains(stopBits)) e.add('停止位只能是 1 或 2');
     return e;
@@ -98,7 +98,8 @@ class AppConfig {
         timeoutMs: j['timeoutMs'] ?? 10000,
         retries: j['retries'] ?? 3,
         baudrate: j['baudrate'] ?? 2400,
-        dataBits: j['dataBits'] ?? 8,
+        // 数熵串口头只认 7/8 位，旧配置里若有 5/6 位则归正为国网标准的 8 位
+        dataBits: ([7, 8].contains(j['dataBits'])) ? j['dataBits'] as int : 8,
         parity: j['parity'] ?? 'E',
         stopBits: j['stopBits'] ?? 1,
         adapterATEnabled: j['adapterATEnabled'] ?? true,
@@ -114,9 +115,19 @@ class AppConfig {
 
   static const baudrateOptions = [300, 600, 1200, 2400, 4800, 7200, 9600,
     14400, 19200, 38400, 57600, 115200, 230400, 460800];
-  static const dataBitsOptions = [5, 6, 7, 8];
+  // 数熵 ED-N2 串口头仅支持 7/8 位；国网 DL/T645、DL/T698 电表统一为 8 位
+  static const dataBitsOptions = [7, 8];
   static const parityOptions = ['N', 'E', 'O'];
   static const stopBitsOptions = [1, 2];
+
+  /// 数熵 4 字节串口头里的校验位值：N=0x01 / O=0x02 / E=0x03。
+  static int parityHeader(String p) {
+    switch (p.toUpperCase()) {
+      case 'E': return 0x03;
+      case 'O': return 0x02;
+      default: return 0x01;
+    }
+  }
 
   static String parityLabel(String p) {
     switch (p.toUpperCase()) {
