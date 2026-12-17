@@ -13,6 +13,21 @@ import '../models/workflow.dart';
 import '../protocols/dlt698_codec.dart';
 import '../protocols/protocol_factory.dart';
 
+/// 一键搜表抄读的结果
+class SearchReadResult {
+  /// 从广播应答中自动发现的表号（书写顺序十六进制）
+  final String address;
+  /// 抄表记录（含读数/失败原因）
+  final ReadingRecord record;
+  /// 是否为本机存档中的已存在电表
+  final bool meterSaved;
+  const SearchReadResult({
+    required this.address,
+    required this.record,
+    this.meterSaved = false,
+  });
+}
+
 /// 应用全局状态（Provider）：合并抄表 + 改表 + 调试台 + 日志 + 台账
 class AppState extends ChangeNotifier {
   final BleService ble = BleService();
@@ -230,6 +245,116 @@ class AppState extends ChangeNotifier {
     } finally {
       _isReading = false;
       notifyListeners();
+    }
+  }
+
+  /// 一键搜表抄读：无需预先添加电表、无需知道表号。
+  ///
+  /// 流程：广播读通信地址 → 从应答 SA 域自动提取真实表号 →
+  /// 用该表号直接抄读 → 结果存档，并把发现的电表自动加入电表列表（按表号去重）。
+  /// 目前针对 DL/T698.45（广播读地址帧为 XCOM 金标准帧）。
+  Future<SearchReadResult> searchAndRead() async {
+    if (!ble.isConnected) throw StateError('请先连接适配器');
+    _isReading = true;
+    _statusMessage = '正在广播搜表…';
+    notifyListeners();
+    try {
+      applySerialConfig();
+
+      // 1) 广播读通信地址
+      final reqFrame = Dlt698Codec.hexToBytes(
+        Dlt698Codec.makeReadAddressBroadcast(logicalAddr: config.logicalAddress),
+      );
+      _addRaw('发', '广播读地址(搜表)', Dlt698Codec.bytesToHex(reqFrame));
+      final addrResp = await ble.request(
+        reqFrame,
+        isFrameComplete: (b) => Dlt698Codec.extractFrame(b) != null,
+        timeout: Duration(milliseconds: config.timeoutMs),
+      );
+      if (addrResp == null) {
+        throw StateError('未收到电表应答：请确认用的是 698 表、接线正确、波特率/校验位匹配（国网新表多为 9600 8E1）');
+      }
+
+      final addrFrame = Dlt698Codec.extractFrame(addrResp);
+      if (addrFrame == null) throw StateError('收到的应答不是有效 698 帧');
+      _addRaw('收', '搜表地址应答', Dlt698Codec.bytesToHex(addrFrame));
+
+      // 2) 提取真实表号
+      final address = Dlt698Codec.extractServerAddress(addrFrame);
+      if (address == null || address.isEmpty) {
+        throw StateError('无法从应答中识别表号，可在「调试台」查看原始报文后手动添加');
+      }
+      _statusMessage = '发现电表 $address，正在抄读…';
+      notifyListeners();
+
+      // 3) 构造电表配置：698 规约 + 当前串口参数
+      final protocol = ProtocolFactory.get(ProtocolType.dlt698);
+      final discovered = MeterConfig(
+        id: '',
+        name: '自动发现 $address',
+        protocol: ProtocolType.dlt698,
+        baudRate: config.baudrate,
+        address: address,
+        dataBits: config.dataBits,
+        parity: _parityFromCode(config.parity),
+        stopBits: config.stopBits,
+      );
+
+      // 4) 按表号去重保存
+      final existing = _meters.where(
+        (m) => m.protocol == ProtocolType.dlt698 && m.address == address,
+      ).toList();
+      MeterConfig used = discovered;
+      bool isExisting = false;
+      if (existing.isNotEmpty) {
+        used = existing.first;
+        isExisting = true;
+      } else {
+        await saveMeter(discovered);
+      }
+
+      // 5) 用真实表号抄读
+      final requestFrame = protocol.buildReadRequest(used);
+      final response = await ble.request(
+        requestFrame,
+        isFrameComplete: protocol.isFrameComplete,
+        timeout: const Duration(seconds: 5),
+      );
+      if (response == null) {
+        throw StateError('已发现表号 $address，但抄读无应答，可按此表号到「改表」页进一步排查');
+      }
+      _addRaw('收', '搜表抄读响应', Dlt698Codec.bytesToHex(response));
+      final result = protocol.parseResponse(response, used);
+      final now = DateTime.now();
+      final record = ReadingRecord(
+        id: now.microsecondsSinceEpoch.toString(),
+        meterId: used.id,
+        meterName: used.name,
+        timestamp: now,
+        items: result.items,
+        success: result.ok,
+        error: result.ok ? null : result.message,
+      );
+      await repo.saveRecord(record);
+      _records = repo.getAllRecords();
+      _statusMessage = result.ok ? '搜表抄读成功' : result.message;
+      notifyListeners();
+      return SearchReadResult(
+        address: address,
+        record: record,
+        meterSaved: isExisting || _meters.any((m) => m.address == address),
+      );
+    } finally {
+      _isReading = false;
+      notifyListeners();
+    }
+  }
+
+  SerialParity _parityFromCode(String code) {
+    switch (code.toUpperCase()) {
+      case 'O': return SerialParity.odd;
+      case 'N': return SerialParity.none;
+      default: return SerialParity.even;
     }
   }
 

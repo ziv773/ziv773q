@@ -168,6 +168,43 @@ class Dlt698Codec {
     return 'FE FE FE FE 68 17 00 43 55 AA AA AA AA AA AA 10 A2 04 05 01 00 40 01 02 00 00 ED 03 16';
   }
 
+  /// 从「广播读通信地址」的应答帧中提取电表真实表号。
+  ///
+  /// 698 服务器地址域（SA）规则：
+  ///   字节0（特征字节）bit7~6 = 地址类型，bit5 = 是否含逻辑地址，
+  ///   bit3~0 = 地址字节数 - 1；其后为地址字节（低字节在前）。
+  /// 电表对广播帧应答时，会用自身真实地址填入 SA，因此从这里提取最可靠。
+  ///
+  /// [input] 可以是带 FE 前导码的原始字节流，也可以是已剥离的纯 68...16 帧。
+  /// 返回书写顺序（高字节在前）的十六进制表号；提取失败返回 null。
+  static String? extractServerAddress(List<int> input) {
+    final frame = extractFrame(input) ??
+        ((input.isNotEmpty && input.first == 0x68 && input.last == 0x16)
+            ? input
+            : null);
+    if (frame == null || frame.length < 12) return null;
+    final feature = frame[4];
+    final hasLogicAddr = ((feature >> 5) & 0x01) == 1;
+    var addrBytes = (feature & 0x0F) + 1;
+    var pos = 5;
+    if (hasLogicAddr) {
+      // 含逻辑地址时，特征字节低 4 位存的是「地址字节数」（serverAddrControl 中 encodedLen+1）
+      pos += 2; // 跳过 2 字节逻辑地址
+      addrBytes = feature & 0x0F;
+    }
+    if (addrBytes < 1 || addrBytes > 16) return null;
+    // 留出 CA(1) + HCS(2) + FCS(2) + 结束符(1) 的空间
+    if (pos + addrBytes > frame.length - 6) return null;
+    final addr = frame.sublist(pos, pos + addrBytes);
+    final display = reverseBytes(addr); // 帧内低字节在前 → 书写高字节在前
+    final hex = bytesToHex(display).replaceAll(' ', '');
+    return hex.isEmpty ? null : hex;
+  }
+
+  /// 便捷重载：直接传十六进制字符串
+  static String? extractServerAddressHex(String hex) =>
+      extractServerAddress(hexToBytes(hex));
+
   /// 从字节流中提取第一帧 68...16
   static List<int>? extractFrame(List<int> bytes) {
     if (bytes.length <= 5) return null;

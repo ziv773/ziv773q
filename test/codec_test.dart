@@ -43,6 +43,29 @@ void main() {
       expect(extracted.length, frame.length);
     });
 
+    test('从广播读地址应答帧提取电表真实表号', () {
+      // 构造一帧：电表表号书写顺序 123456789012，帧内 SA 低字节在前 = 12 90 78 56 34 12
+      // SA 特征字节 0x05 = 单地址、无逻辑地址、地址字节数 6-1
+      const frame = '68 10 00 85 05 12 90 78 56 34 12 00 AA BB CC DD EE 16';
+      expect(Dlt698Codec.extractServerAddressHex(frame), '123456789012');
+    });
+
+    test('地址提取带 FE 前导与噪声仍能定位', () {
+      const noisy = 'FF FE FE 68 10 00 85 05 12 90 78 56 34 12 00 AA BB CC DD EE 16 00';
+      expect(Dlt698Codec.extractServerAddressHex(noisy), '123456789012');
+    });
+
+    test('地址提取对逻辑地址帧正确跳过 2 字节', () {
+      // 特征字节 0x26：bit5=1 含逻辑地址，低4位=6 → 地址字节数 6
+      // 逻辑地址 2 字节 = 01 00，其后 6 字节地址
+      const frame = '68 12 00 85 26 01 00 12 90 78 56 34 12 00 AA BB CC DD EE 16';
+      expect(Dlt698Codec.extractServerAddressHex(frame), '123456789012');
+    });
+
+    test('地址提取对非 698 帧返回 null', () {
+      expect(Dlt698Codec.extractServerAddressHex('00 11 22 33'), isNull);
+    });
+
     test('A-XDR 长度编码：短/中/长', () {
       expect(Dlt698Codec.makeAxdrLen(5), '05');
       expect(Dlt698Codec.makeAxdrLen(200), '81C8');
