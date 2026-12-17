@@ -111,30 +111,35 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
           const SizedBox(height: 8),
           // 串口参数
-          SectionTitle(
-            Icons.tune,
-            '串口参数（数熵 4 字节头）',
-            trailing: TextButton.icon(
-              onPressed: () {
-                app.config.baudrate = 2400;
-                app.config.dataBits = 8;
-                app.config.parity = 'E';
-                app.config.stopBits = 1;
-                app.saveConfig();
-                setState(() {});
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('已恢复国网标准：2400bps 8E1')),
-                );
-              },
-              icon: const Icon(Icons.restore, size: 14),
-              label: const Text('国网 8E1', style: TextStyle(fontSize: 11)),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+          SectionTitle(Icons.tune, '串口参数（数熵 4 字节头）'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: Column(children: [
+                // 国网预设：两种规约位格式都是 8E1，仅默认波特率不同
+                Row(children: [
+                  Icon(Icons.auto_awesome, size: 14, color: cs.primary),
+                  const SizedBox(width: 5),
+                  Text('国网预设', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () => _applyStandard(app, AppConfig.baud645, 'DL/T645 · 2400bps 8E1'),
+                    icon: const Icon(Icons.bolt, size: 15),
+                    label: const Text('645 表 2400', style: TextStyle(fontSize: 11.5)),
+                  )),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () => _applyStandard(app, AppConfig.baud698, 'DL/T698 · 9600bps 8E1'),
+                    icon: const Icon(Icons.flash_on, size: 15),
+                    label: const Text('698 表 9600', style: TextStyle(fontSize: 11.5)),
+                  )),
+                ]),
+              ]),
             ),
           ),
+          const SizedBox(height: 8),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -155,8 +160,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     Icon(Icons.info_outline, size: 13, color: cs.onSurfaceVariant),
                     const SizedBox(width: 5),
                     Expanded(child: Text(
-                      '数熵串口头数据位仅支持 7/8 位；国网 DL/T645、DL/T698 电表统一为 8 位。',
-                      style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),
+                      '位格式均为 8E1（8 数据位 / 偶校验 / 1 停止位）。默认波特率随规约不同：'
+                      'DL/T645-2007 为 2400bps，DL/T698.45 为 9600bps；以电表实际设置为准。',
+                      style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant, height: 1.4),
                     )),
                   ]),
                 ],
@@ -246,6 +252,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
         ],
       ),
     );
+  }
+
+  /// 应用国网规约标准串口参数：位格式固定 8E1，仅波特率随规约不同
+  void _applyStandard(AppState app, int baud, String message) {
+    app.config.baudrate = baud;
+    app.config.dataBits = 8;
+    app.config.parity = 'E';
+    app.config.stopBits = 1;
+    app.saveConfig();
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _dropdown<T>(String label, T value, List<T> options, ValueChanged<T> onChanged,

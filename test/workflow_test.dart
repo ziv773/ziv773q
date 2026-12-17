@@ -3,13 +3,18 @@ import 'package:meter_reader/models/workflow.dart';
 
 void main() {
   group('国网规范串口参数', () {
-    test('默认配置为国网标准 2400bps 8E1', () {
+    test('默认配置为 DL/T645 国网存量表的 2400bps 8E1', () {
       final c = AppConfig();
-      expect(c.baudrate, 2400);
+      expect(c.baudrate, AppConfig.baud645);
       expect(c.dataBits, 8);
       expect(c.parity, 'E');
       expect(c.stopBits, 1);
       expect(c.serialSummary, '2400 8E1');
+    });
+
+    test('国网两种规约默认波特率：645 为 2400，698 为 9600', () {
+      expect(AppConfig.baud645, 2400);
+      expect(AppConfig.baud698, 9600);
     });
 
     test('数据位选项只含硬件支持的 7/8 位', () {

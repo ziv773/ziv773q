@@ -117,6 +117,12 @@ class AppConfig {
     14400, 19200, 38400, 57600, 115200, 230400, 460800];
   // 数熵 ED-N2 串口头仅支持 7/8 位；国网 DL/T645、DL/T698 电表统一为 8 位
   static const dataBitsOptions = [7, 8];
+
+  // 国网规约的标准串口参数（位格式均为 8E1，仅默认波特率不同）
+  // DL/T645-2007：缺省 2400bps（Q/GDW354-2012）
+  // DL/T698.45：国网新一代智能表，默认 9600bps
+  static const int baud645 = 2400;
+  static const int baud698 = 9600;
   static const parityOptions = ['N', 'E', 'O'];
   static const stopBitsOptions = [1, 2];
 
