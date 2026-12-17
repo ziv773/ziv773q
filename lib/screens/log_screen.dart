@@ -12,21 +12,34 @@ class LogScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('日志与报文'),
-          bottom: const TabBar(tabs: [
-            Tab(text: '步骤日志'),
-            Tab(text: '原始报文'),
-          ]),
-          actions: [
-            IconButton(tooltip: '清空', onPressed: () => _confirmClear(context), icon: const Icon(Icons.delete_outline)),
-          ],
-        ),
-        body: const TabBarView(children: [
-          _LogList(),
-          _FrameList(),
-        ]),
+      child: Column(
+        children: [
+          Container(
+            color: Theme.of(context).colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12, right: 6, top: 6),
+              child: Row(children: [
+                const Expanded(
+                  child: TabBar(tabs: [
+                    Tab(text: '步骤日志'),
+                    Tab(text: '原始报文'),
+                  ]),
+                ),
+                IconButton(
+                  tooltip: '清空',
+                  onPressed: () => _confirmClear(context),
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                ),
+              ]),
+            ),
+          ),
+          const Expanded(
+            child: TabBarView(children: [
+              _LogList(),
+              _FrameList(),
+            ]),
+          ),
+        ],
       ),
     );
   }

@@ -46,19 +46,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
     final cs = Theme.of(context).colorScheme;
     final connected = app.isConnected;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('设备连接'),
-        actions: [
-          IconButton(
-            tooltip: '断开',
-            onPressed: connected ? () => app.disconnect() : null,
-            icon: const Icon(Icons.link_off),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
         children: [
           // 连接状态 Hero 卡
           HeroStatusCard(
@@ -66,6 +55,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
             title: connected
                 ? (app.connectedDeviceName.isEmpty ? '已连接适配器' : app.connectedDeviceName)
                 : '设备未连接',
+            trailing: connected
+                ? IconButton(
+                    tooltip: '断开连接',
+                    onPressed: () => app.disconnect(),
+                    icon: const Icon(Icons.link_off, color: Colors.white),
+                  )
+                : null,
             subtitle: app.statusMessage.isEmpty
                 ? (connected
                     ? '${app.ble.adapterName} · ${app.config.serialSummary}'
@@ -250,7 +246,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
           ),
         ],
-      ),
     );
   }
 

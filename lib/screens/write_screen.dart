@@ -34,18 +34,8 @@ class _WriteScreenState extends State<WriteScreen> {
     final canRun = app.isConnected && !app.isWorkflowRunning && app.config.validate().isEmpty;
     final validation = app.targets.validationFailure(app.config);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('资产号写入'),
-        actions: [
-          IconButton(tooltip: '重置流程', onPressed: app.isWorkflowRunning ? null : () {
-            app.resetWorkflow();
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('流程状态已重置')));
-          }, icon: const Icon(Icons.restart_alt)),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
         children: [
           // 状态卡
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
@@ -142,7 +132,17 @@ class _WriteScreenState extends State<WriteScreen> {
             )),
           ]),
           const SizedBox(height: 12),
-          SectionTitle(Icons.list_alt, '执行流程'),
+          SectionTitle(Icons.list_alt, '执行流程',
+              trailing: IconButton(
+                tooltip: '重置流程',
+                icon: const Icon(Icons.restart_alt, size: 20),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: app.isWorkflowRunning ? null : () {
+                  app.resetWorkflow();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('流程状态已重置')));
+                },
+              )),
           Card(child: Column(
             children: WorkflowSteps.all.asMap().entries.map((e) {
               final i = e.key + 1;
@@ -152,7 +152,6 @@ class _WriteScreenState extends State<WriteScreen> {
             }).toList(),
           )),
         ],
-      ),
     );
   }
 

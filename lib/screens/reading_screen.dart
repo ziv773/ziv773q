@@ -25,21 +25,8 @@ class _ReadingScreenState extends State<ReadingScreen> {
       _selected = null;
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('电表抄读'),
-        actions: [
-          IconButton(
-            tooltip: '管理电表',
-            icon: const Icon(Icons.manage_accounts_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const MeterConfigScreen(),
-            )),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
         children: [
           Card(
             child: Padding(
@@ -70,7 +57,19 @@ class _ReadingScreenState extends State<ReadingScreen> {
           ),
           const SizedBox(height: 8),
           SectionTitle(Icons.electric_meter, '选择电表',
-              trailing: Text('${app.meters.length} 个', style: const TextStyle(fontSize: 12))),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${app.meters.length} 个', style: const TextStyle(fontSize: 12)),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: '管理电表',
+                  icon: const Icon(Icons.manage_accounts_outlined, size: 20),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const MeterConfigScreen(),
+                  )),
+                ),
+              ])),
           if (app.meters.isEmpty)
             Card(child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
@@ -132,7 +131,6 @@ class _ReadingScreenState extends State<ReadingScreen> {
                   style: const TextStyle(fontSize: 11)),
             )).toList())),
         ],
-      ),
     );
   }
 }

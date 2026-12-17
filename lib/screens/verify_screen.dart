@@ -21,10 +21,8 @@ class _VerifyScreenState extends State<VerifyScreen> {
     final cs = Theme.of(context).colorScheme;
     final hasResult = app.verifiedMeterNo != null || app.verifiedAsset != null || app.verifiedComm != null;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('验收与台账')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
         children: [
           if (hasResult)
             const InfoBanner(BannerKind.ok, '回读完成，三项数据可归档。台账按地区分开保存，导出为 Excel 可直接打开的 CSV。')
@@ -84,7 +82,6 @@ class _VerifyScreenState extends State<VerifyScreen> {
               trailing: Text('${l.time.month}/${l.time.day}', style: const TextStyle(fontSize: 11)),
             )).toList())),
         ],
-      ),
     );
   }
 

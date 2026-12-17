@@ -22,6 +22,23 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
+  static const _pageTitles = [
+    '设备连接',
+    '电表抄读',
+    '资产号写入',
+    '验收与台账',
+    '调试台',
+    '日志与报文',
+  ];
+  static const _pageIcons = [
+    Icons.bluetooth_rounded,
+    Icons.bolt_rounded,
+    Icons.description_rounded,
+    Icons.verified_rounded,
+    Icons.terminal_rounded,
+    Icons.article_rounded,
+  ];
+
   late final List<Widget> _pages;
 
   @override
@@ -95,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           child: Row(
             children: [
               Container(
@@ -105,21 +122,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.white.withOpacity(0.25)),
                 ),
-                child: const Icon(Icons.flash_on, color: Colors.white, size: 20),
+                child: Icon(_pageIcons[_currentIndex], color: Colors.white, size: 20),
               ),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text('电测助手 Pro',
-                        style: TextStyle(
-                            fontSize: 16,
+                  children: [
+                    Text(_pageTitles[_currentIndex],
+                        style: const TextStyle(
+                            fontSize: 17,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                             letterSpacing: 0.3)),
-                    SizedBox(height: 2),
-                    Text('BLE · RS485 智能电表作业平台',
+                    const SizedBox(height: 2),
+                    const Text('电测助手 Pro · BLE/RS485 智能电表作业平台',
                         style: TextStyle(fontSize: 10.5, color: Colors.white70)),
                   ],
                 ),
@@ -153,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               IconButton(
                 tooltip: widget.isDark ? '切换浅色' : '切换深色',
                 onPressed: widget.onToggleTheme,

@@ -87,34 +87,8 @@ class _DebugScreenState extends State<DebugScreen> {
       sumText = 'SUM ${Dlt698Codec.toHex4(Dlt698Codec.sum16(data))} · FCS ${Dlt698Codec.toHex4(Dlt698Codec.fcs16(data))}';
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('调试台'),
-        actions: [
-          IconButton(tooltip: app.monitorOn ? '暂停监听' : '开始监听',
-              onPressed: () => app.toggleMonitor(),
-              icon: Icon(app.monitorOn ? Icons.pause_circle : Icons.play_circle)),
-          PopupMenuButton<String>(onSelected: (v) async {
-            if (v == 'copy') {
-              final text = app.monitor.map((e) =>
-                '[${_fmt(e['time'])}] ${e['dir']} ${e['hex']}').join('\n');
-              await Clipboard.setData(ClipboardData(text: text));
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已复制')));
-            } else if (v == 'csv') {
-              final p = await app.exportMonitorCsv();
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已导出：$p')));
-            } else if (v == 'clear') {
-              app.clearMonitor();
-            }
-          }, itemBuilder: (_) => [
-            const PopupMenuItem(value: 'copy', child: Text('复制收发记录')),
-            const PopupMenuItem(value: 'csv', child: Text('导出 CSV')),
-            const PopupMenuItem(value: 'clear', child: Text('清空记录与计数')),
-          ]),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
         children: [
           // 状态
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
@@ -225,8 +199,27 @@ class _DebugScreenState extends State<DebugScreen> {
                 onPressed: () => app.removeQuickFrame(q)),
           )).toList())),
           const SizedBox(height: 8),
-          SectionTitle(Icons.list, '收发记录',
-              trailing: Text('${app.monitor.length}', style: const TextStyle(fontSize: 12))),
+          SectionTitle(Icons.list, '收发记录', trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('${app.monitor.length}', style: const TextStyle(fontSize: 12)),
+            const SizedBox(width: 2),
+            PopupMenuButton<String>(onSelected: (v) async {
+              if (v == 'copy') {
+                final text = app.monitor.map((e) =>
+                  '[${_fmt(e['time'])}] ${e['dir']} ${e['hex']}').join('\n');
+                await Clipboard.setData(ClipboardData(text: text));
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已复制')));
+              } else if (v == 'csv') {
+                final p = await app.exportMonitorCsv();
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已导出：$p')));
+              } else if (v == 'clear') {
+                app.clearMonitor();
+              }
+            }, itemBuilder: (_) => [
+              const PopupMenuItem(value: 'copy', child: Text('复制收发记录')),
+              const PopupMenuItem(value: 'csv', child: Text('导出 CSV')),
+              const PopupMenuItem(value: 'clear', child: Text('清空记录与计数')),
+            ]),
+          ])),
           if (app.monitor.isEmpty)
             Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 28), child: Center(
               child: Column(children: [
@@ -239,7 +232,6 @@ class _DebugScreenState extends State<DebugScreen> {
           else
             Card(child: Column(children: app.monitor.reversed.take(50).map((e) => _monitorRow(e, cs)).toList())),
         ],
-      ),
     );
   }
 
